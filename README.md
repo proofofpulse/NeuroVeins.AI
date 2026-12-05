@@ -16,10 +16,10 @@ Choose **Verify an answer**, **Filter input**, or **Recover a worker**. The anim
 
 1. Ingest a text request and a synthetic sensor event, with source identifiers.
 2. Persist an observation and retrieve it with its source to verify a reply.
-3. Terminate a separate running worker process during a test.
-4. Start a replacement worker from a real persisted checkpoint, verify replay against the expected record, and pass a health check before resuming service.
-5. Save the commands, expected results, actual results, and failed runs with the exact revision tested.
+3. Capture the worker’s on-disk state at a controlled fault point, terminate the process, and inject loss of its working storage.
+4. Restore from a checkpoint held outside the failed storage. Reconcile replay against expected records and verify the resulting state before admitting work.
+5. Close each run under a separate identifier. Keep the commands, artifact hashes, clock basis, disk capture, and outcomes, including failed and aborted runs, in a supervisor-owned record the worker cannot write.
 
-The current lab uses scripted events. The next evidence milestone is the local process-failure and verified-restore test above.
+The public lab uses scripted events. The first evidence work is the local process-failure and verified-restore test. An initial single-host check passed for injected loss of the worker’s working directory, and a corrupted checkpoint was rejected. A host or physical media failure remains outside that result.
 
 [Verification scope and evidence policy](WHY_NEUROVEINS.md)
