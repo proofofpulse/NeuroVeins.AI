@@ -1,31 +1,25 @@
 # NeuroVeins.AI
 
-**A brain-inspired AI and resilient data platform by POP — Proof of Pulse Technologies**
+**A software verification working record by Proof of Pulse Technologies**
 
-![Animated simulation showing a signal moving through ingestion, filtering, memory, verification, and reply](assets/network-replay.gif)
+![Animated simulation of an evidence check in the NeuroVeins.AI Network Lab](assets/network-replay.gif)
 
-*Simulation replay. A sensor reading travels through the network, where stored evidence corrects the draft response.*
+*Simulation replay using synthetic data.*
 
-NeuroVeins.AI is in active development at POP.
+The [Network Lab](https://proofofpulse.github.io/NeuroVeins.AI/) illustrates three checks: where an answer came from, what record would survive a process restart, and what evidence would justify bringing a recovered worker back into service. The same verification questions apply to the record-persistence and reconciliation work planned for POP’s ground demonstrator in Goa. The lab is a software simulation. The physical demonstrator has its own tests and evidence.
 
-## Products
+## Run the simulation
 
-### Veins
+Choose **Verify an answer**, **Filter input**, or **Recover a worker**. The animated fibers show the active stages. Use **Pause motion** to hold the view. To run offline, download the repository and open `index.html` in a browser.
 
-**Veins is the flagship AI assistant we’re building on NeuroVeins.AI.** We’re developing it to answer with evidence, retain useful context, and carry out authorized actions. The Network Lab shows the filtering, memory, verification, and recovery behind those workflows through simulated events.
+## What will qualify as a local prototype
 
-## Run the Network Lab
+1. Ingest a text request and a synthetic sensor event, with source identifiers.
+2. Persist an observation and retrieve it with its source to verify a reply.
+3. Terminate a separate running worker process during a test.
+4. Start a replacement worker from a real persisted checkpoint, verify replay against the expected record, and pass a health check before resuming service.
+5. Save the commands, expected results, actual results, and failed runs with the exact revision tested.
 
-Download or clone the repository, then open `index.html` in a browser. The network animates 930 branching fibers inspired by image 34. Choose **Verify an answer**, **Filter input**, or **Recover a worker** to follow a simulated event through the color-coded stages. Use **Pause motion** to hold the view. The scenarios use synthetic data and run offline.
+The current lab uses scripted events. The next evidence milestone is the local process-failure and verified-restore test above.
 
-[Network Lab source](index.html) · [Static network artwork](assets/neuroveins-network.png)
-
-## What we’re building next
-
-The next milestone is a local prototype that ingests text and sensor events, retrieves evidence from persistent storage, and restores a separate worker process after a real failure. We plan to publish reproducible quality, speed, energy, and recovery measurements from a tagged build.
-
-[Why NeuroVeins.AI and how we’ll compare it with DeepSeek, Anthropic, and OpenAI](WHY_NEUROVEINS.md)
-
-### GitHub Pages
-
-For a hosted demo, use the contents of this public package as the repository root, then select the publishing branch and `/ (root)` under **Settings → Pages**. [GitHub Pages setup guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+[Verification scope and evidence policy](WHY_NEUROVEINS.md)
