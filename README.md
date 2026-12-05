@@ -18,7 +18,7 @@ Choose **Verify an answer**, **Filter input**, or **Recover a worker**. The anim
 2. Persist an observation and retrieve it with its source to verify a reply.
 3. Capture the worker’s on-disk state at a controlled fault point, terminate the process, and inject loss of its working storage.
 4. Restore from a checkpoint held outside the failed storage. Reconcile replay against expected records and verify the resulting state before admitting work.
-5. Close each run under a separate identifier. Keep the commands, artifact hashes, clock basis, disk capture, and outcomes, including failed and aborted runs, in a supervisor-owned record the worker cannot write.
+5. Close each run under a separate identifier and retain the [canonical evidence checklist](WHY_NEUROVEINS.md#evidence-to-retain).
 
 The public lab uses scripted events. The first evidence work is the local process-failure and verified-restore test. An initial single-host check passed for injected loss of the worker’s working directory, and a corrupted checkpoint was rejected. A host or physical media failure remains outside that result.
 
