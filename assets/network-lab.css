@@ -1,0 +1,6 @@
+:root{color-scheme:dark;background:#0a0e17;color:#eff4fb;font:16px/1.5 system-ui,sans-serif}
+body{margin:0}main{width:min(1024px,calc(100% - 32px));margin:32px auto}
+.brand{color:#9bdad5;font-size:.875rem;margin:0}h1{margin:.2rem 0;font-size:clamp(1.7rem,5vw,3rem)}h2{font-size:1.2rem}
+p{color:#ccd7e7}
+button{font:inherit;border:1px solid #507782;border-radius:.45rem;background:#182635;color:#f4f8fc;padding:.55rem .85rem;cursor:pointer}
+@media(max-width:500px){main{margin-top:20px}}

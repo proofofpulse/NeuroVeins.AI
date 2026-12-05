@@ -1,0 +1,14 @@
+#neuro-network-lab .fiber-map{position:relative;background:#03050b;border-radius:12px;overflow:hidden}
+#neuro-network-lab canvas{display:block;width:100%;height:auto}
+#neuro-network-lab .fiber-brand{position:absolute;right:12px;top:12px;width:26%;max-width:200px;border-radius:6px}
+#neuro-network-lab .fiber-legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:10px 0}
+#neuro-network-lab .fiber-legend span{display:inline-flex;gap:5px;align-items:center}
+#neuro-network-lab .fiber-legend i{width:9px;height:9px;border-radius:50%;background:var(--fiber-color)}
+#neuro-network-lab .fiber-controls{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#neuro-network-lab [data-fiber-status]{min-height:2.8em;margin:0}
+#neuro-network-lab[data-active-hub="0"] [data-hub="0"]{text-decoration:underline;text-underline-offset:.25em}
+#neuro-network-lab[data-active-hub="1"] [data-hub="1"]{text-decoration:underline;text-underline-offset:.25em}
+#neuro-network-lab[data-active-hub="2"] [data-hub="2"]{text-decoration:underline;text-underline-offset:.25em}
+#neuro-network-lab[data-active-hub="3"] [data-hub="3"]{text-decoration:underline;text-underline-offset:.25em}
+#neuro-network-lab[data-active-hub="4"] [data-hub="4"]{text-decoration:underline;text-underline-offset:.25em}
+#neuro-network-lab[data-active-hub="5"] [data-hub="5"]{text-decoration:underline;text-underline-offset:.25em}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="480" viewBox="0 0 920 480" role="img" aria-labelledby="title desc">
+<title id="title">The NeuroVeins.AI comparison plan</title>
+<desc id="desc">NeuroVeins.AI and configured systems using DeepSeek, Anthropic Claude, and OpenAI enter the same quality, speed, energy, and recovery tests. Results are pending.</desc>
+<rect width="920" height="480" rx="22" fill="#101423"/>
+<g font-family="Arial, sans-serif" fill="#f4f5fc">
+<text x="36" y="56" font-size="32" font-weight="700">The NeuroVeins.AI comparison plan</text>
+<text x="36" y="88" fill="#bfc8db" font-size="17">POP · Proof of Pulse Technologies</text>
+<rect x="36" y="120" width="203" height="74" rx="9" fill="#1d3945" stroke="#60e0d0"/><text x="50" y="149" font-size="18" font-weight="700">NeuroVeins.AI</text><text x="50" y="174" font-size="14" fill="#c6cfdf">Proposed system</text><path d="M137 194v20" stroke="#788db4"/>
+<rect x="251" y="120" width="203" height="74" rx="9" fill="#232b41" stroke="#46526c"/><text x="265" y="149" font-size="18" font-weight="700">DeepSeek</text><text x="265" y="174" font-size="14" fill="#c6cfdf">Configured baseline</text><path d="M352 194v20" stroke="#788db4"/>
+<rect x="466" y="120" width="203" height="74" rx="9" fill="#232b41" stroke="#46526c"/><text x="480" y="149" font-size="18" font-weight="700">Anthropic Claude</text><text x="480" y="174" font-size="14" fill="#c6cfdf">Configured baseline</text><path d="M567 194v20" stroke="#788db4"/>
+<rect x="681" y="120" width="203" height="74" rx="9" fill="#232b41" stroke="#46526c"/><text x="695" y="149" font-size="18" font-weight="700">OpenAI</text><text x="695" y="174" font-size="14" fill="#c6cfdf">Configured baseline</text><path d="M782 194v20" stroke="#788db4"/>
+<path d="M137 214H782M460 214v16m-5-5 5 5 5-5" stroke="#788db4" fill="none"/>
+<rect x="36" y="230" width="848" height="126" rx="11" fill="#1c2540" stroke="#788db4"/>
+<text x="52" y="260" font-size="20" font-weight="700">Shared workload suite</text>
+<text x="52" y="300" fill="#93e2da" font-size="17" font-weight="700">Quality</text><text x="52" y="325" fill="#e0e6f3" font-size="15">Accuracy and evidence</text>
+<text x="267" y="300" fill="#93e2da" font-size="17" font-weight="700">Speed</text><text x="267" y="325" fill="#e0e6f3" font-size="15">Latency and throughput</text>
+<text x="482" y="300" fill="#93e2da" font-size="17" font-weight="700">Energy</text><text x="482" y="325" fill="#e0e6f3" font-size="15">Joules per success</text>
+<text x="697" y="300" fill="#93e2da" font-size="17" font-weight="700">Recovery</text><text x="697" y="325" fill="#e0e6f3" font-size="15">Downtime and data loss</text>
+<path d="M460 356v18m-5-5 5 5 5-5" stroke="#788db4" fill="none"/>
+<rect x="36" y="374" width="848" height="70" rx="11" fill="#272138" stroke="#ac8ace"/>
+<text x="52" y="404" font-size="20" font-weight="700">Public results pending</text>
+<text x="52" y="428" font-size="15" fill="#dbcbe8">Publish fixtures, configurations, measurements, uncertainty and failed trials.</text>
+</g></svg>
