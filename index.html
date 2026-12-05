@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroVeins.AI Network Lab</title>
+<link rel="stylesheet" href="assets/network-lab.css">
+<link rel="stylesheet" href="assets/fiber-network.css">
+<main>
+<header><p class="brand">POP · Proof of Pulse Technologies</p><h1>NeuroVeins.AI Network Lab</h1><p>Explore the simulated network behind Veins, the flagship AI assistant we’re building.</p></header>
+<div id="neuro-network-lab">
+<div class="fiber-controls" role="group" aria-label="Network controls">
+<button type="button" class="btn btn-primary" data-fiber-case="answer">Verify an answer</button>
+<button type="button" class="btn" data-fiber-case="filter">Filter input</button>
+<button type="button" class="btn" data-fiber-case="recovery">Recover a worker</button>
+<button type="button" class="btn" data-motion>Pause motion</button>
+</div>
+<div class="fiber-map"><canvas width="900" height="360" role="img" aria-label="Multicolored branching network with simulated pulses flowing along 930 fibers"></canvas><img class="fiber-brand" src="assets/pop-logo.png" alt="Proof of Pulse Technologies"></div>
+<div class="fiber-legend" aria-label="Network stages">
+<span data-hub="0"><i aria-hidden="true" style="--fiber-color:#67e5ff"></i>Ingest</span>
+<span data-hub="1"><i aria-hidden="true" style="--fiber-color:#f8ce70"></i>Filter</span>
+<span data-hub="2"><i aria-hidden="true" style="--fiber-color:#b393ff"></i>Memory</span>
+<span data-hub="3"><i aria-hidden="true" style="--fiber-color:#a5f5a3"></i>Verify</span>
+<span data-hub="4"><i aria-hidden="true" style="--fiber-color:#6dc5ff"></i>Reply</span>
+<span data-hub="5"><i aria-hidden="true" style="--fiber-color:#ff86c8"></i>Recovery</span>
+</div>
+<p data-fiber-status role="status">Choose a scenario to trace a simulated signal.</p>
+</div>
+</main>
+<script src="assets/fiber-network.js"></script>
+</html>
