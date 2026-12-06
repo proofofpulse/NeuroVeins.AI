@@ -26,13 +26,37 @@ All runs used Node.js **v24.19.0**. The first six identifiers were assigned retr
 | R-02 | Worker terminated and working directory removed | Restored and reconciled against expected records. |
 | R-03 | Checkpoint with appended corruption | Rejected by SHA-256 before parsing. |
 | R-04 | External text and sensor inputs, source filtering, worker storage loss | Restore reconciled and supervisor probe passed. |
-| R-05 | Checkpoint with appended corruption | Rejected by SHA-256 before parsing. |
+| R-05 | R-03’s appended-corruption test rerun on the revised harness | Rejected by SHA-256 before parsing. The revised harness ingested external fixtures, tested source filtering, verified the replay digest, and added an independent health probe on the success path. |
 | R-06 | Replay file with appended corruption | Rejected by SHA-256 before parsing. |
 | R-07 | Termination after a partial checkpoint write, before close or commit | Recovered from the previous checkpoint and verified replay. |
 | R-08 | Single-bit checkpoint mutation that left valid JSON | Rejected by SHA-256 before parsing. |
 | R-09 | Single-bit replay mutation that left valid JSON | Rejected by SHA-256 before parsing. |
 
-In R-07, the supervisor had completed the flush of the previous checkpoint and replay copies before instructing the worker to begin the next checkpoint. The worker wrote a partial JSON prefix and signaled a barrier with the new file still open. The supervisor captured and hashed that prefix, terminated the worker, and removed the worker directory. The next checkpoint was never committed. The earlier flush is an observed OS result and has no power-loss validation.
+### R-07 through R-09
+
+R-07 tested recovery during an uncommitted checkpoint write. R-08 and R-09 tested one-bit changes to the checkpoint and replay files, respectively. Both changed files remained valid JSON and failed SHA-256 verification before parsing.
+
+**Expected record in R-07.** The supervisor-flushed checkpoint covered `sensor-01` (event sequence 1, 32.4 °C from T17). Its separately flushed replay file contained `request-01` (event sequence 2). Both had to survive and reconcile, producing a reply linked to that observation and request. The new checkpoint was uncommitted and could be discarded. It contained no additional accepted event. No answer or work-completion acknowledgment was sent to a caller before the kill. The worker’s internal barrier message only reported its write position. This run therefore does not measure loss of acknowledged work.
+
+**Write protocol.** The restricted worker wrote and closed the original files in its own directory. The supervisor read those bytes and wrote the checkpoint copy and the replay file to separate supervisor-owned storage on the same host with Node’s synchronous `flush: true` option. On Windows the underlying libuv fsync path uses `FlushFileBuffers`. In this harness, the previous pair was eligible for recovery after both writes and flushes returned; the test used no atomic rename, atomic replacement, or crash-atomic two-file transaction. The earlier flush is an observed OS result and has no power-loss validation. R-07 demonstrates recovery from supervisor-persisted data after worker storage is removed. [Node v24.19.0 Windows filesystem implementation](https://github.com/nodejs/node/blob/v24.19.0/deps/uv/src/win/fs.c)
+
+**Barrier and termination.** The supervisor sent `begin-checkpoint` over stdin. The worker created the next file exclusively, wrote one prefix, reported that its handle remained open, and parked indefinitely without a continuation path. The supervisor captured the quiescent file while the worker was parked. The capture ended at byte offset 27 (zero-based, exclusive), immediately before the observation value, with no expected final byte length implied. All 27 original bytes were retained in the sealed journal and extracted to a private binary-identical file. Prefix SHA-256: `1ad39847d95313b4d61148c892953096645e02426b83e805bbd6b69e8873e31d`.
+
+The supervisor invoked Node `child.kill("SIGKILL")`. The tested Node version’s Windows libuv implementation uses `TerminateProcess` for this signal, bypassing a graceful worker shutdown. The journal recorded termination when the child’s Node `close` event resolved the supervisor’s wait. No polling was involved. [Node v24.19.0 Windows process implementation](https://github.com/nodejs/node/blob/v24.19.0/deps/uv/src/win/process.c#L1212-L1223)
+
+| Supervisor sequence | Elapsed monotonic ms | Recorded event |
+|---|---:|---|
+| 1 | 1,031.736 | Run opened and expected record pinned. |
+| 2 | 1,039.245 | Original worker launch requested. |
+| 3 | 1,282.342 | Pre-kill entry: previous checkpoint through event 1 and replay through event 2 already flushed; open-file barrier observed; 27-byte capture complete. Kill requested immediately after this journal entry. |
+| 4 | 1,296.057 | Child `close` wait resolved and supervisor recorded termination. |
+| 5 | 1,300.251 | Removal of the worker directory verified. |
+| 6 | 1,307.417 | Replacement worker launch requested, the first logged restore event. |
+| 7 | 1,468.287 | Verified replay and independent health comparison recorded at closure. |
+
+Sequence 3 groups the flush, barrier, and capture. The journal did not timestamp those substeps separately or sample the kernel kill instant. The 13.715 ms from the pre-kill log entry to closure observation includes harness overhead.
+
+**Harness identity.** The private annotated tag `restore-r07-r09-v1` (tag object `b29e25ddf959bb3869e0559db19682140966d32d`) resolves to the tested commit above. Combined source SHA-256: `3e17db3b3ad5726b83433a67847709188368504cfd48158531469261e1f96e7f`. Native Node executable SHA-256: `3602f2bb1a10f2cbab4c36886218a33c1ab3db87290e73b033c46c77147d0237`. R-07 journal SHA-256: `a6cdb48d4e09b646b14592cd9391098c2af76cffcb7f6b8fb18fe2f489bdc34d`. The private tag is unsigned. Signing with a POP-authorized identity remains pending.
 
 The worker reported a hash in response to a nonce-bearing probe. The supervisor independently read and hashed the restored file and checked the decoded answer, source, request ID, and event sequence against expected values. The reported hash had to match the independently computed hash.
 
