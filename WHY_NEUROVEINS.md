@@ -167,6 +167,21 @@ Each complete newline-framed receipt carries an HMAC-SHA-256 and the previous re
 
 R-26 through R-31 ran on Node.js v24.19.0 at private commit `fb622f09eedd2f63e22de5409db35f6dd7313626`. The caller harness holds the verification key in memory and the receipt file outside the writer rollback target. The authenticated chain detects changes to complete records. A consistent truncation of the caller store to an older authenticated prefix remains undetectable without a separately trusted latest-head reference. These tests do not establish production key custody, independent physical durability, or an operator process for remediating invalid anchors.
 
+### Caller signatures and a reviewer-held head
+
+The bench design assigns the Ed25519 private signing key to the caller only. Writer-side verification receives the caller public key and an independently supplied reviewer-held head. The HMAC runs above remain historical tests. The separate signed prototype checks each signature and predecessor link, then requires the reviewer-held sequence and frame digest to appear in the signed chain. The proposed bench reviewer holds a periodic head outside the tested storage. The latest verified caller receipt must also reconcile against the writer journal.
+
+An invalid complete anchor returns `ANCHOR_INVALID` and leaves writer state untouched. Anchored read and write entry points require a verified session issued by that store and recheck the evidence on each operation. The diagnostic path returns only a marked sequence summary. The read and write entry points reject that object. This is an interface-level check in the harness. It does not establish OS-level isolation from direct file access or from internal test functions.
+
+| Run | Check | Verified result |
+|---|---|---|
+| R-32 | Append a receipt signed by an unrelated Ed25519 key | `ANCHOR_INVALID`. The writer files remained byte-identical. |
+| R-33 | Roll back the writer and caller receipt store to a genuinely signed sequence-2 prefix while the reviewer retains head 3 | `REVIEWER_HEAD_MISMATCH`. The older valid signature did not satisfy the independently held head. |
+| R-34 | Pass the diagnostic summary of a rolled-back writer to ordinary read and write operations | Both returned `VERIFIED_SESSION_REQUIRED`. Anchored verification independently reported the receipt mismatch. |
+| R-35 | Tear a newer receipt after the last complete signed frame, with the reviewer’s held head still present | Ignore the incomplete tail, verify the retained head, recover through sequence 3 and return the existing receipt on retry. |
+
+R-32 through R-35 used Node.js v24.19.0 at private commit `d74229ac3e8750b86895a093455d3958447c4d2b`. The prototype used distinct caller, writer and reviewer roles within one test harness on one host. The check detects truncation behind the independently held head. Rollback confined to entries newer than the last reviewer-held head cannot be detected by that head alone. Production key custody and reviewer-controlled physical storage remain bench design and assessment work.
+
 The worker reported a hash in response to a nonce-bearing probe. The supervisor independently read and hashed the restored file and checked the decoded answer, source, request ID, and event sequence against expected values. The reported hash had to match the independently computed hash.
 
 R-07 through R-09 use supervisor-assigned sequence numbers and a Windows host UTC wall clock anchored to the supervisor’s monotonic timer. R-07’s relative wall-clock offset was −0.342 ms immediately before the kill and −0.057 ms when termination was observed. Those are local clock residuals. External synchronization and absolute clock uncertainty were unmeasured. The supervisor and its evidence storage remained available throughout, and failure of either is outside the test scope.
