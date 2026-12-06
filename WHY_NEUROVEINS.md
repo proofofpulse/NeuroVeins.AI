@@ -148,7 +148,24 @@ On `RECEIPT_ANCHOR_MISMATCH`, anchored recovery returns no state, and anchored s
 | R-24 | After the exclusion flush and before trim, kill the writer and retry with the same request ID but a different payload | Rejected with `EXCLUDED_REQUEST_PAYLOAD_MISMATCH`. Replay, commit journal and exclusion record stayed byte-identical on rejection. A subsequent exact retry linked the original exclusion and committed once. |
 | R-25 | Restore a consistent sequence-2 prefix while supplying the caller's sequence-3 receipt | Anchored recovery and submission both failed with `RECEIPT_ANCHOR_MISMATCH`, issued no receipt, and left the prefix untouched. |
 
-R-23 through R-25 ran on Node.js v24.19.0 at private commit `0ed3295b0eb65535feec1247faf56815ad68cc9f`.
+R-23 through R-25 ran on Node.js v24.19.0 at private commit `0ed3295b0eb65535feec1247faf56815ad68cc9f`, pinned by unsigned tag `receipt-r23-r25-v1`.
+
+### Required and authenticated anchors
+
+The anchored entry points require a caller-store location and a trusted verification key. A missing or unreadable store, or a store with no complete authenticated receipt, blocks recovery and submission. An unanchored reader remains available as a test diagnostic. It does not serve as a fallback from either anchored entry point.
+
+Each complete newline-framed receipt carries an HMAC-SHA-256 and the previous receipt's authenticator. The verifier checks the receipt fields, increasing sequences, and chain before comparing the latest verified receipt against the writer journal. A complete receipt that fails verification returns `ANCHOR_INVALID`. That classifies the caller evidence as invalid without declaring the writer journal corrupt or mutating it. A final incomplete frame is ignored if a complete authenticated predecessor remains. With no such predecessor, the required-anchor path blocks.
+
+| Run | Input or fault | Verified result |
+|---|---|---|
+| R-26 | Remove the expected receipt store and replace writer files with a valid sequence-2 prefix | Recovery and submission blocked with `ANCHOR_UNAVAILABLE`. The diagnostic reader accepted the prefix. |
+| R-27 | Change a receipt digest while keeping the frame valid JSON | Authentication failed with `ANCHOR_INVALID`. Writer files were untouched and the separate diagnostic check still verified sequence 3. |
+| R-28 | Append a torn newest receipt after a verified sequence-2 receipt | Ignore the incomplete bytes, verify sequence 2 within the journal, recover through sequence 3 and return the existing receipt on retry. |
+| R-29 | Supply only a torn receipt with no verified predecessor | Block recovery and submission with `ANCHOR_UNAVAILABLE`. |
+| R-30 | Supply a directory at the expected receipt file path | The file read failed and both anchored entry points blocked with `ANCHOR_UNAVAILABLE`. |
+| R-31 | Invoke the anchored path without its required policy | Both entry points blocked with `ANCHOR_REQUIRED`. |
+
+R-26 through R-31 ran on Node.js v24.19.0 at private commit `fb622f09eedd2f63e22de5409db35f6dd7313626`. The caller harness holds the verification key in memory and the receipt file outside the writer rollback target. The authenticated chain detects changes to complete records. A consistent truncation of the caller store to an older authenticated prefix remains undetectable without a separately trusted latest-head reference. These tests do not establish production key custody, independent physical durability, or an operator process for remediating invalid anchors.
 
 The worker reported a hash in response to a nonce-bearing probe. The supervisor independently read and hashed the restored file and checked the decoded answer, source, request ID, and event sequence against expected values. The reported hash had to match the independently computed hash.
 
