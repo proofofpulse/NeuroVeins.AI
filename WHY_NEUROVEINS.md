@@ -51,7 +51,7 @@ R-07 tested recovery during an uncommitted checkpoint write. R-08 and R-09 teste
 - **Recovery selection.** Recovery uses only the latest committed journal entry and verifies the checkpoint and replay it names. If either digest fails, recovery stops and reports that the latest committed state cannot be verified. Earlier entries are never a fallback once a later entry has been acknowledged. This protocol also blocks fallback when a later committed entry exists and its receipt has yet to be delivered.
 - **Torn journal tail.** Ignore only an incomplete trailing frame and treat it as uncommitted. The acknowledgment gate requires a complete, flushed entry, so that tail could not have produced a receipt under the protocol. A complete entry that fails integrity validation, a break inside the journal, or a caller receipt whose sequence or digest cannot be reconciled blocks recovery.
 
-### Acknowledgment-path tests to run
+### Acknowledgment-path acceptance tests
 
 | Kill window | Required recovery result |
 |---|---|
@@ -59,7 +59,7 @@ R-07 tested recovery during an uncommitted checkpoint write. R-08 and R-09 teste
 | After journal commit, before receipt delivery | Preserve the new event. Retrying its request ID with the same payload returns the original receipt and produces no duplicate. |
 | After receipt delivery | Recover the acknowledged event and reconcile the caller-held sequence and journal digest against the restored record. Any mismatch blocks recovery. |
 
-These are acceptance criteria for the acknowledgment path. R-07 through R-09 did not exercise those three windows.
+R-07 through R-16 did not exercise these three windows. R-17 through R-19 exercised them in the separate single-writer receipt prototype described below.
 
 Separate storage-loss tests require a block when the replay file is missing or present but incomplete. R-11 and R-15 cover the missing file. R-12 covers a successful read of a truncated replay document. Retry admission after any such fault remains part of the future acknowledgment-path implementation.
 
@@ -102,11 +102,26 @@ The checkpoint's `lastSeq` is its base sequence. The verified pair determines th
 
 R-11's sealed journal contains exit code 2, a structured `restore-blocked` error with `ENOENT` and the attempted path, and the historical closure label `restore-rejected-as-expected`. R-15 repeats the case and closes the new journal under `restore-blocked` with the exit code and operator-facing message in the same entry. R-12, R-14 and R-16 use the same closure format.
 
-R-12 through R-16 used Node.js v24.19.0 at private commit `37dd4dbcdc4b52f22fa0cd8cc0f4b23241da803f`. The worker increments the expected next sequence from the checkpoint's `lastSeq`, rejects any gap or duplicate, and requires the calculated final sequence to equal the independently supplied required sequence. For these runs, the supervisor supplied that sequence from the accepted input captured before the fault. The future protocol must obtain it from the latest committed journal entry. The harness’s separate comparison with expected output is a test assertion, and the worker’s sequence validation does not use that expected output.
+R-12 through R-16 used Node.js v24.19.0 at private commit `37dd4dbcdc4b52f22fa0cd8cc0f4b23241da803f`, pinned by unsigned tag `restore-r12-r16-v1`. The worker in that revision increments the expected sequence from the checkpoint's `lastSeq`, rejects a gap or duplicate, and requires equality with a sequence supplied by the supervisor. That rule applies to the older single-document fixture. The receipt prototype below takes the upper boundary from the latest complete commit entry and excludes uncommitted frames above it. The worker’s separate expected-output assertion remains a test oracle.
 
-R-12 opened the required replay file successfully, then rejected its incomplete JSON document before writing any restored output. The current replay format is one JSON document. The proposed torn-journal-tail rule applies to the commit journal and does not authorize ignoring an incomplete replay. R-14 and R-16 deliberately used digest-valid inputs to verify that a gap or a short replay is blocked even when its digest matches.
+R-12 opened the required replay file successfully, then rejected its incomplete JSON document before writing any restored output. That harness had one JSON document as its replay format. R-14 and R-16 used digest-valid inputs to verify that a gap or a short replay is blocked even when its digest matches.
 
 R-13’s worker hashed the UTF-8 bytes it reconstructed in memory. The supervisor independently reopened `replacement-disk/restored.json`, hashed the on-disk bytes, and checked both the hash and the recovered values. All four blocked runs exited with code 2 and produced no restored output. These runs did not test retry admission, caller receipts, or the three acknowledgment windows.
+
+### Committed boundary and retry receipts
+
+The separate single-writer prototype appends one newline-terminated JSON frame per replay event. A commit entry binds the sequence and request ID to the exact replay frame digest and ending byte offset. It also carries the preceding journal entry digest. A receipt is returned only after the journal append and flush return. It includes the committed sequence and the digest of that journal entry.
+
+Recovery validates the complete committed chain and all replay frames it names. Missing, mismatched, or incomplete bytes inside that boundary block recovery. Extra complete frames beyond the boundary are excluded and logged with their sequence and digest as unacknowledged. An incomplete suffix beyond the verified prefix is logged by byte count and digest. Before a new submission, the prototype flushes the exclusion record before trimming the uncommitted suffix. A retry of a committed request with the same payload returns the original receipt. A changed payload under that request ID is rejected.
+
+| Run | Injection | Verified result |
+|---|---|---|
+| R-17 | Terminate writer after event 3 replay flush, before its journal commit | Recover through sequence 2. Log and exclude event 3. Caller had no receipt. Retrying creates the first receipt and commits the event once. |
+| R-18 | Terminate writer after journal flush, before receipt delivery | Recover through sequence 3. Caller had no receipt. Retrying returns the previously committed receipt without adding an event. |
+| R-19 | Terminate writer after caller receives the receipt over IPC | Recover event 3 and reconcile the caller-held receipt. Retrying returns that receipt. |
+| R-20 | Inject incomplete final frames in both replay and journal | Recover the verified sequence-2 prefix, record both tails, and commit event 3 once on retry. |
+
+All four runs used Node.js v24.19.0 at private commit `ab9dd5b0c9d84648ce4fbd4e362d968b8bb47643`. Every run also retried the same request twice and checked that it occurred once, then verified that reusing the ID with a different payload was rejected. The receipt recipient was the local test caller on IPC. These were single-host tests with a single writer. R-20 injected partial bytes at a controlled point. The runs provide no evidence of concurrent-writer safety, storage-device failure, or power-loss durability.
 
 The worker reported a hash in response to a nonce-bearing probe. The supervisor independently read and hashed the restored file and checked the decoded answer, source, request ID, and event sequence against expected values. The reported hash had to match the independently computed hash.
 
