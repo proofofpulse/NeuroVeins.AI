@@ -125,7 +125,7 @@ All four runs used Node.js v24.19.0 at private commit `ab9dd5b0c9d84648ce4fbd4e3
 
 ### External receipt anchor and exclusion restart
 
-R-21 and R-22 used private commit `e2831490d28d5442006aca2b0f837c50647ec138` on Node.js v24.19.0.
+R-21 and R-22 used private commit `e2831490d28d5442006aca2b0f837c50647ec138` on Node.js v24.19.0, pinned by unsigned tag `receipt-r21-r22-v1`.
 
 | Run | Injection | Verified result |
 |---|---|---|
@@ -135,6 +135,20 @@ R-21 and R-22 used private commit `e2831490d28d5442006aca2b0f837c50647ec138` on 
 The R-21 receipt is an external anchor relative to the rollback target. The test uses a separate directory on the same host. Recovery must be supplied with the trusted receipt location for this check to apply. It cannot detect a consistent rollback without an anchor, and the test does not establish survival of the anchor under whole-host loss, physical media loss, or simultaneous rollback of the caller and writer stores.
 
 The R-22 exclusion identity includes the preceding committed entry digest and the excluded frame's sequence, request ID and digest. This makes the same exclusion identifiable when restart encounters the same tail. The retry links the exclusion only if the request ID, preceding commit and exact bytes match. The test covers one crash window between exclusion flush and trim.
+
+### Anchor direction, mismatch handling, and changed retries
+
+The supplied receipt is a **lower bound plus a chain-membership check**. Its request ID and sequence must appear in the verified chain with the same entry digest. The journal may be ahead of the caller receipt. In these tests the caller harness owns the external receipt file in a sibling directory and supplies it to recovery. The receipt store is a property of the test rig on the same host, outside the writer directory selected for rollback. It is not a deployed bench trust service or an observed result from Goa.
+
+On `RECEIPT_ANCHOR_MISMATCH`, anchored recovery returns no state, and anchored submission returns no receipt, issues no sequence, and leaves the files unmodified. There is no clear or override command in the harness. The mismatch blocks further anchored calls while the supplied receipt and journal disagree. Resolution requires a reviewer to reconcile the trusted receipt against verified restored data before trying recovery again. The harness has no service endpoint, persistent quarantine latch, or operator authorization workflow. Unanchored calls are diagnostic in these experiments and would have to be excluded from an anchored deployment path.
+
+| Run | Check | Verified result |
+|---|---|---|
+| R-23 | Caller retains sequence-2 receipt when writer is killed after committing sequence 3, before delivering its receipt | Sequence 2 matched inside the chain, recovery reached 3, and retry returned the original committed sequence-3 receipt. Event 3 occurred once. |
+| R-24 | After the exclusion flush and before trim, kill the writer and retry with the same request ID but a different payload | Rejected with `EXCLUDED_REQUEST_PAYLOAD_MISMATCH`. Replay, commit journal and exclusion record stayed byte-identical on rejection. A subsequent exact retry linked the original exclusion and committed once. |
+| R-25 | Restore a consistent sequence-2 prefix while supplying the caller's sequence-3 receipt | Anchored recovery and submission both failed with `RECEIPT_ANCHOR_MISMATCH`, issued no receipt, and left the prefix untouched. |
+
+R-23 through R-25 ran on Node.js v24.19.0 at private commit `0ed3295b0eb65535feec1247faf56815ad68cc9f`.
 
 The worker reported a hash in response to a nonce-bearing probe. The supervisor independently read and hashed the restored file and checked the decoded answer, source, request ID, and event sequence against expected values. The reported hash had to match the independently computed hash.
 
