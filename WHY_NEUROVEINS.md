@@ -33,6 +33,11 @@ All runs used Node.js **v24.19.0**. The first six identifiers were assigned retr
 | R-09 | Single-bit replay mutation that left valid JSON | Rejected by SHA-256 before parsing. |
 | R-10 | Mid-write repeat with direct I/O observations and a separately recorded health comparison | Recovered and reconciled. Both supervisor flush calls returned normally, the worker journal append was denied, and the independently computed output hash matched the worker response. |
 | R-11 | Valid checkpoint with required replay file removed | Restore blocked on `ENOENT`. No restored output was created and no health pass was issued. |
+| R-12 | Valid checkpoint and present replay cut within its first event | Restore blocked with `REPLAY_INCOMPLETE_OR_INVALID`, exit 2. |
+| R-13 | Mid-write kill with complete two-event replay | Restored through sequence 3. The worker’s in-memory reconstruction hash matched the supervisor’s on-disk hash. |
+| R-14 | Digest-valid replay starts at sequence 3 after checkpoint sequence 1 | Restore blocked with `REPLAY_GAP`, exit 2. |
+| R-15 | Repeat of missing replay with an explicit closure verdict | `restore-blocked`, `ENOENT`, exit 2. Operator message: “Required replay file is missing.” |
+| R-16 | Digest-valid replay reaches sequence 2 when sequence 3 is required | Restore blocked with `REPLAY_SHORT`, exit 2. |
 
 ### R-07 through R-09
 
@@ -56,7 +61,7 @@ R-07 tested recovery during an uncommitted checkpoint write. R-08 and R-09 teste
 
 These are acceptance criteria for the acknowledgment path. R-07 through R-09 did not exercise those three windows.
 
-A separate storage-loss test requires a valid checkpoint with the replay file missing. Recovery must report the missing replay and block, without serving the checkpoint alone or admitting a retry. R-11 verified the restore block in the current harness. Retry admission after such a fault remains part of the future acknowledgment-path implementation.
+Separate storage-loss tests require a block when the replay file is missing or present but incomplete. R-11 and R-15 cover the missing file. R-12 covers a successful read of a truncated replay document. Retry admission after any such fault remains part of the future acknowledgment-path implementation.
 
 **Write protocol.** The restricted worker wrote and closed the original files in its own directory. The supervisor read those bytes and wrote the checkpoint copy and the replay file to separate supervisor-owned storage on the same host with Node’s synchronous `flush: true` option. On Windows the underlying libuv fsync path uses `FlushFileBuffers`. In this harness, the previous pair was eligible for recovery after both writes and flushes returned. There was no atomic rename, atomic replacement, or crash-atomic two-file transaction. Recovery verifies the expected checkpoint and replay digests recorded in the supervisor’s pre-kill entry. R-07 had no acknowledged-path commit entry and did not exercise the proposed committed-entry rule. R-08 and R-09 exercised both digest checks. The earlier flush is an observed OS result and has no power-loss validation. R-07 demonstrates recovery from supervisor-persisted data after worker storage is removed. [Node v24.19.0 Windows filesystem implementation](https://github.com/nodejs/node/blob/v24.19.0/deps/uv/src/win/fs.c)
 
@@ -84,14 +89,24 @@ To reproduce the combined digest, SHA-256 hash the exact tested bytes of `worker
 
 ### Direct observations in R-10 and R-11
 
-These follow-up runs used Node.js v24.19.0 and private harness commit `468514c0657749b10e4a98bd3955f391204f1209`. The supervisor independently verified the journal digests. The original R-07 journal remains sealed. Its entry 3 contains booleans, and entry 7 retains the worker-returned hash without a separate supervisor hash field. R-10 records those observations directly:
+These follow-up runs used Node.js v24.19.0 and private harness commit `468514c0657749b10e4a98bd3955f391204f1209`, pinned by the unsigned tag `restore-r10-r11-v1`. Both `worker.mjs` and `run.mjs` changed from the R-07 revision. The worker added direct partial-write and permission observations and explicit missing-replay handling. The supervisor logged explicit flush returns, captured the rejection details, and recorded its own read and hash. R-10 repeated the scenario on a changed build. The original R-07 journal remains sealed. Its entry 3 contains booleans, and entry 7 retains the worker-returned hash without a separate supervisor hash field. R-10 records those observations directly:
 
 - The supervisor wrote 103 checkpoint bytes and 220 replay bytes. Both explicit `fsyncSync` calls returned `undefined` without throwing. These are Node API observations, with no power-loss validation.
 - The worker’s attempted `appendFileSync` to the supervisor journal produced `ERR_ACCESS_DENIED`. The journal records the attempted path, permission and resource. The worker’s partial-checkpoint `writeSync` returned 27 bytes, and the captured file was still open at the barrier. This records a partial write, with no close, flush, or commit for that file.
 - The input record includes the complete rejected synthetic event `rejected-01`, the absent source field, and the rejection reason. Only the accepted observation and question appear in the worker event file.
-- The worker’s health response and the supervisor’s own read of `replacement-disk/restored.json` now have separate hash fields. The supervisor logs the artifact path and whether the hashes match.
+- The R-10 worker hashed its own re-read of `restored.json`. The supervisor independently read the same file, logged its path and hash, and checked the match. This established agreement between two reads. R-13 compares the worker’s in-memory reconstruction with the supervisor’s disk read.
 
 The checkpoint's `lastSeq` is its base sequence. The verified pair determines the recovered sequence: replay must extend the checkpoint contiguously to event 2. In the future acknowledgment path, the latest committed journal entry sets the required final sequence. R-11 confirmed that the current harness did not construct a restored record from a valid sequence-1 checkpoint alone when the sequence-2 replay file was absent. The negative run verified the checkpoint digest and recorded the replay read failing with `ENOENT`.
+
+### Follow-up on replay completeness and sequence
+
+R-11's sealed journal contains exit code 2, a structured `restore-blocked` error with `ENOENT` and the attempted path, and the historical closure label `restore-rejected-as-expected`. R-15 repeats the case and closes the new journal under `restore-blocked` with the exit code and operator-facing message in the same entry. R-12, R-14 and R-16 use the same closure format.
+
+R-12 through R-16 used Node.js v24.19.0 at private commit `37dd4dbcdc4b52f22fa0cd8cc0f4b23241da803f`. The worker increments the expected next sequence from the checkpoint's `lastSeq`, rejects any gap or duplicate, and requires the calculated final sequence to equal the independently supplied required sequence. For these runs, the supervisor supplied that sequence from the accepted input captured before the fault. The future protocol must obtain it from the latest committed journal entry. The harness’s separate comparison with expected output is a test assertion, and the worker’s sequence validation does not use that expected output.
+
+R-12 opened the required replay file successfully, then rejected its incomplete JSON document before writing any restored output. The current replay format is one JSON document. The proposed torn-journal-tail rule applies to the commit journal and does not authorize ignoring an incomplete replay. R-14 and R-16 deliberately used digest-valid inputs to verify that a gap or a short replay is blocked even when its digest matches.
+
+R-13’s worker hashed the UTF-8 bytes it reconstructed in memory. The supervisor independently reopened `replacement-disk/restored.json`, hashed the on-disk bytes, and checked both the hash and the recovered values. All four blocked runs exited with code 2 and produced no restored output. These runs did not test retry admission, caller receipts, or the three acknowledgment windows.
 
 The worker reported a hash in response to a nonce-bearing probe. The supervisor independently read and hashed the restored file and checked the decoded answer, source, request ID, and event sequence against expected values. The reported hash had to match the independently computed hash.
 
