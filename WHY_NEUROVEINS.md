@@ -116,12 +116,25 @@ Recovery validates the complete committed chain and all replay frames it names. 
 
 | Run | Injection | Verified result |
 |---|---|---|
-| R-17 | Terminate writer after event 3 replay flush, before its journal commit | Recover through sequence 2. Log and exclude event 3. Caller had no receipt. Retrying creates the first receipt and commits the event once. |
+| R-17 | Terminate writer after event 3 replay flush, before its journal commit | Recover through sequence 2. Log and exclude event 3. Caller had no receipt. The retry resubmits the same request ID and payload, creates the first receipt, and commits the event once. |
 | R-18 | Terminate writer after journal flush, before receipt delivery | Recover through sequence 3. Caller had no receipt. Retrying returns the previously committed receipt without adding an event. |
 | R-19 | Terminate writer after caller receives the receipt over IPC | Recover event 3 and reconcile the caller-held receipt. Retrying returns that receipt. |
 | R-20 | Inject incomplete final frames in both replay and journal | Recover the verified sequence-2 prefix, record both tails, and commit event 3 once on retry. |
 
-All four runs used Node.js v24.19.0 at private commit `ab9dd5b0c9d84648ce4fbd4e362d968b8bb47643`. Every run also retried the same request twice and checked that it occurred once, then verified that reusing the ID with a different payload was rejected. The receipt recipient was the local test caller on IPC. These were single-host tests with a single writer. R-20 injected partial bytes at a controlled point. The runs provide no evidence of concurrent-writer safety, storage-device failure, or power-loss durability.
+All four runs used Node.js v24.19.0 at private commit `ab9dd5b0c9d84648ce4fbd4e362d968b8bb47643`, pinned by unsigned tag `receipt-r17-r20-v1`. Every run also retried the same request twice and checked that it occurred once, then verified that reusing the ID with a different payload was rejected. The receipt recipient was the local test caller on IPC. These were single-host tests with a single writer. R-20 injected partial bytes at a controlled point. The runs provide no evidence of concurrent-writer safety, storage-device failure, or power-loss durability.
+
+### External receipt anchor and exclusion restart
+
+R-21 and R-22 used private commit `e2831490d28d5442006aca2b0f837c50647ec138` on Node.js v24.19.0.
+
+| Run | Injection | Verified result |
+|---|---|---|
+| R-21 | The caller received and flushed the sequence-3 receipt to a sibling directory outside the writer data directory. After termination, the harness replaced replay and journal with their earlier, internally valid sequence-2 copies. | With the caller receipt supplied, both recovery and submission blocked on `RECEIPT_ANCHOR_MISMATCH`; the rolled-back files were left unmodified. Without that receipt, the same files verified as sequence 2. |
+| R-22 | Kill the writer after flushing the exclusion for the uncommitted sequence-3 frame, before trimming it. | Restart recognized the existing exclusion and recorded it only once. The retry committed one event and recorded the matching exclusion ID and exact frame digest in the commit entry. |
+
+The R-21 receipt is an external anchor relative to the rollback target. The test uses a separate directory on the same host. Recovery must be supplied with the trusted receipt location for this check to apply. It cannot detect a consistent rollback without an anchor, and the test does not establish survival of the anchor under whole-host loss, physical media loss, or simultaneous rollback of the caller and writer stores.
+
+The R-22 exclusion identity includes the preceding committed entry digest and the excluded frame's sequence, request ID and digest. This makes the same exclusion identifiable when restart encounters the same tail. The retry links the exclusion only if the request ID, preceding commit and exact bytes match. The test covers one crash window between exclusion flush and trim.
 
 The worker reported a hash in response to a nonce-bearing probe. The supervisor independently read and hashed the restored file and checked the decoded answer, source, request ID, and event sequence against expected values. The reported hash had to match the independently computed hash.
 
