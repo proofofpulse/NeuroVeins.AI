@@ -40,11 +40,27 @@ R-07 tested recovery during an uncommitted checkpoint write. R-08 and R-09 teste
 
 **Commitment and acknowledgment rule.** The protocol must never acknowledge to a caller that an event was recorded until the supervisor has flushed the checkpoint and replay data covering that event and committed the accepted sequence and corresponding digests in its own flushed journal. Once acknowledged, the event must be present after recovery and reconcile against that record. If reconciliation fails, recovery must stop and report the failure instead of resuming with missing work. R-07 shows that the earlier supervisor-persisted records survived and the uncommitted write produced no caller acknowledgment. The harness has no caller-facing acknowledgment path. Preservation of a caller-acknowledged event needs a separate test.
 
+- **Receipt.** Every successful acknowledgment returns the committed sequence number and the SHA-256 digest of the committed journal entry. A retry with the same request ID and payload returns the original receipt without appending a duplicate. A retry with the same ID and a different payload is rejected.
+- **Recovery selection.** Recovery uses only the latest committed journal entry and verifies the checkpoint and replay it names. If either digest fails, recovery stops and reports that the latest committed state cannot be verified. Earlier entries are never a fallback once a later entry has been acknowledged. This protocol also blocks fallback when a later committed entry exists and its receipt has yet to be delivered.
+- **Torn journal tail.** Ignore only an incomplete trailing frame and treat it as uncommitted. The acknowledgment gate requires a complete, flushed entry, so that tail could not have produced a receipt under the protocol. A complete entry that fails integrity validation, a break inside the journal, or a caller receipt whose sequence or digest cannot be reconciled blocks recovery.
+
+### Acknowledgment-path tests to run
+
+| Kill window | Required recovery result |
+|---|---|
+| After data flush, before journal commit | Recover the previous committed record. The caller has no receipt for the new event and that event is excluded from the committed state. |
+| After journal commit, before receipt delivery | Preserve the new event. Retrying its request ID with the same payload returns the original receipt and produces no duplicate. |
+| After receipt delivery | Recover the acknowledged event and reconcile the caller-held sequence and journal digest against the restored record. Any mismatch blocks recovery. |
+
+These are acceptance criteria for the acknowledgment path. R-07 through R-09 did not exercise those three windows.
+
 **Write protocol.** The restricted worker wrote and closed the original files in its own directory. The supervisor read those bytes and wrote the checkpoint copy and the replay file to separate supervisor-owned storage on the same host with Node’s synchronous `flush: true` option. On Windows the underlying libuv fsync path uses `FlushFileBuffers`. In this harness, the previous pair was eligible for recovery after both writes and flushes returned. There was no atomic rename, atomic replacement, or crash-atomic two-file transaction. Recovery checks completeness at read time against the expected checkpoint and replay digests recorded in the supervisor journal, which the worker cannot write. R-08 and R-09 exercise both digest checks. The earlier flush is an observed OS result and has no power-loss validation. R-07 demonstrates recovery from supervisor-persisted data after worker storage is removed. [Node v24.19.0 Windows filesystem implementation](https://github.com/nodejs/node/blob/v24.19.0/deps/uv/src/win/fs.c)
 
 **Barrier and termination.** The supervisor sent `begin-checkpoint` over stdin. The worker created the next file exclusively, wrote one prefix, reported that its handle remained open, and parked indefinitely without a continuation path. The supervisor captured the quiescent file while the worker was parked. The capture ended at byte offset 27 (zero-based, exclusive), immediately before the observation value, with no expected final byte length implied. All 27 original bytes were retained in the sealed journal and extracted to a private binary-identical file. Prefix SHA-256: `1ad39847d95313b4d61148c892953096645e02426b83e805bbd6b69e8873e31d`.
 
 The supervisor invoked Node `child.kill("SIGKILL")`. The tested Node version’s Windows libuv implementation uses `TerminateProcess` for this signal, bypassing a graceful worker shutdown. The journal recorded termination when the child’s Node `close` event resolved the supervisor’s wait. No polling was involved. [Node v24.19.0 Windows process implementation](https://github.com/nodejs/node/blob/v24.19.0/deps/uv/src/win/process.c#L1212-L1223)
+
+The 27-byte prefix was captured as visible through the Windows OS cache while the file handle remained open. The restricted worker could not flush it. The capture establishes what the supervisor could read at the barrier and provides no evidence that those bytes had reached durable media or would survive a crash.
 
 | Supervisor sequence | Elapsed monotonic ms | Recorded event |
 |---|---:|---|
