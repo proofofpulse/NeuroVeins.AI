@@ -1,25 +1,26 @@
 # NeuroVeins.AI
 
-**A software verification working record by Proof of Pulse Technologies**
+**An active research and development project at Proof of Pulse Technologies**
 
-![Animated simulation of an evidence check in the NeuroVeins.AI Network Lab](assets/network-replay.gif)
+NeuroVeins.AI explores how an AI system can trace an answer to its evidence, carry the right context across a task, and verify its state before resuming work after an interruption.
 
-*Simulation replay using synthetic data.*
+![Synthetic replay of the NeuroVeins.AI Network Lab](assets/network-replay.gif)
 
-The [Network Lab](https://proofofpulse.github.io/NeuroVeins.AI/) illustrates three checks: where an answer came from, what record would survive a process restart, and what evidence would justify bringing a recovered worker back into service. The same verification questions apply to the record-persistence and reconciliation work planned for POP’s ground demonstrator in Goa. The lab is a software simulation. The physical demonstrator has its own tests and evidence.
+## Explore the Network Lab
 
-## Run the simulation
+Open the [interactive Network Lab](https://proofofpulse.github.io/NeuroVeins.AI/) and choose **Verify an answer**, **Filter input**, or **Recover a worker**. Each scenario uses synthetic data to illustrate a design goal. You can also run the lab offline by downloading the repository and opening `index.html`.
 
-Choose **Verify an answer**, **Filter input**, or **Recover a worker**. The animated fibers show the active stages. Use **Pause motion** to hold the view. To run offline, download the repository and open `index.html` in a browser.
+## What POP is working on
 
-## What will qualify as a local prototype
+| Workstream | Focus |
+|---|---|
+| Evidence-grounded answers | Retrieve an observation with its source, check the candidate answer, and return a traceable result. |
+| Brain-inspired information flow | Prioritize relevant inputs, retain a bounded working context, and draw on a separate evidence store. |
+| Recovery and continuity | Verify recovered state before reopening ordinary work. |
+| Live model evaluation | Prepare a consistent task suite and capture versioned outputs for scoring. |
 
-1. Ingest a text request and a synthetic sensor event, with source identifiers.
-2. Persist an observation and retrieve it with its source to verify a reply.
-3. Capture the worker’s on-disk state at a controlled fault point, terminate the process, and inject loss of its working storage.
-4. Restore from a checkpoint held outside the failed storage. Reconcile replay against expected records and verify the resulting state before admitting work.
-5. Close each run under a separate identifier and retain the [canonical evidence checklist](WHY_NEUROVEINS.md#evidence-to-retain).
+The public lab is a simulation. POP has also recorded scoped software recovery trials. The [verification register](WHY_NEUROVEINS.md) describes those observations and the evidence needed for the separate physical bench.
 
-The public lab uses scripted events. The first evidence work is the local process-failure and verified-restore test. An initial single-host check passed for injected loss of the worker’s working directory, and a corrupted checkpoint was rejected. A host or physical media failure remains outside that result.
+## Public repository scope
 
-[Verification scope and evidence policy](WHY_NEUROVEINS.md)
+This repository contains the Network Lab, synthetic demo assets, and public project documentation. POP keeps model weights, training data, private implementation, internal engineering documents, and credentials outside the public release.
